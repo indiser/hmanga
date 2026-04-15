@@ -1,4 +1,4 @@
-# 🎌 Manga Website (Can't say any further)
+# 🎌 Hmanga (Can't say any further)
 
 > *"I swear it's for the API architecture, not the content!"* - Every developer ever
 
