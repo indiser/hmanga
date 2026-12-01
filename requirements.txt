@@ -7,4 +7,3 @@ img2pdf
 pillow
 gunicorn
 uvicorn
-python-dotenv
