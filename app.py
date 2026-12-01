@@ -46,6 +46,7 @@ def upstream_error(response, fallback_msg):
     return jsonify(
         error=fallback_msg,
         upstream_status=response.status_code,
+        upstream_body=response.text[:300],
         cf_mitigated=response.headers.get("cf-mitigated"),
         cf_ray=response.headers.get("cf-ray"),
     ), response.status_code
@@ -286,7 +287,7 @@ def search_manga():
         return jsonify(error="Missing search query"), 400
 
     encoded_query = urllib.parse.quote_plus(query)
-    url = f"https://nhentai.net/api/v2/galleries/search?query={encoded_query}&page={page}"
+    url = f"https://nhentai.net/api/v2/galleries/search?q={encoded_query}&page={page}"
 
     try:
         response = session.get(url)
