@@ -1,10 +1,9 @@
 from flask import Flask, request, jsonify, render_template, send_file
-import json
-import re
 from curl_cffi import requests as tls_requests
 from datetime import datetime
 from flask_cors import CORS
 import os
+import re
 import shutil
 import img2pdf
 from PIL import Image
@@ -12,31 +11,26 @@ import time
 import threading
 import io
 import urllib.parse
+from dotenv import load_dotenv
+
+load_dotenv()
 
 app = Flask(__name__)
 app.json.sort_keys = False
 CORS(app)
 
+PROXY_URL = os.getenv("PROXY_URL")
+PROXIES = {"http": PROXY_URL, "https": PROXY_URL} if PROXY_URL else None
+
 session = tls_requests.Session(
     impersonate="chrome",
+    proxies=PROXIES,
     headers={
         "Accept": "application/json, text/plain, */*",
         "Accept-Language": "en-US,en;q=0.9",
         "Referer": "https://nhentai.net/",
     },
 )
-
-
-def extract_svelte_json(html_text, url_prefix=None):
-    pattern = r'<script type="application/json" data-sveltekit-fetched data-url="([^"]*)">(.*?)</script>'
-    for data_url, raw_json in re.findall(pattern, html_text, re.DOTALL):
-        if url_prefix and not data_url.startswith(url_prefix):
-            continue
-        wrapper = json.loads(raw_json)
-        body = json.loads(wrapper.get("body", "{}"))
-        if url_prefix or (isinstance(body, dict) and "result" in body):
-            return body
-    return None
 
 
 def language_from_tag_ids(tag_ids):
@@ -46,6 +40,15 @@ def language_from_tag_ids(tag_ids):
     if 29963 in tag_ids:
         return "chinese"
     return "japanese"
+
+
+def upstream_error(response, fallback_msg):
+    return jsonify(
+        error=fallback_msg,
+        upstream_status=response.status_code,
+        cf_mitigated=response.headers.get("cf-mitigated"),
+        cf_ray=response.headers.get("cf-ray"),
+    ), response.status_code
 
 
 @app.route("/")
@@ -59,19 +62,17 @@ def getmanga():
     if not manga_id:
         return jsonify(error="Missing manga_id parameter"), 400
 
-    nhentai_url = f"https://nhentai.net/g/{manga_id}/"
-    response = session.get(nhentai_url)
+    api_url = f"https://nhentai.net/api/v2/galleries/{manga_id}?include=related"
+    response = session.get(api_url)
 
     if response.status_code == 404:
         return jsonify(error="Not Found"), 404
     if response.status_code == 429:
         return jsonify(error="Too Many Requests"), 429
     if response.status_code != 200:
-        return jsonify(error=f"Unexpected Server Error: {response.status_code}"), response.status_code
+        return upstream_error(response, f"Unexpected Server Error: {response.status_code}")
 
-    gallery_data = extract_svelte_json(response.text, "/api/v2/galleries/")
-    if not gallery_data:
-        return jsonify(error="SvelteKit data script not found"), 500
+    gallery_data = response.json()
 
     media_id = gallery_data.get("media_id")
     pages = gallery_data.get("pages", [])
@@ -130,15 +131,13 @@ def download_manga():
     if not manga_id:
         return jsonify(error="Missing manga_id"), 400
 
-    nhentai_url = f"https://nhentai.net/g/{manga_id}/"
-    response = session.get(nhentai_url)
+    api_url = f"https://nhentai.net/api/v2/galleries/{manga_id}"
+    response = session.get(api_url)
 
     if response.status_code != 200:
-        return jsonify(error="Failed to fetch manga data"), response.status_code
+        return upstream_error(response, "Failed to fetch manga data")
 
-    gallery_data = extract_svelte_json(response.text, "/api/v2/galleries/")
-    if not gallery_data:
-        return jsonify(error="Metadata not found"), 500
+    gallery_data = response.json()
 
     title_obj = gallery_data.get("title") or {}
     raw_title = title_obj.get("english") or title_obj.get("pretty") or title_obj.get("japanese") or str(manga_id)
@@ -218,7 +217,7 @@ def download_page():
     try:
         response = session.get(image_url)
         if response.status_code != 200:
-            return jsonify(error=f"Failed to fetch image. Status: {response.status_code}"), response.status_code
+            return upstream_error(response, f"Failed to fetch image. Status: {response.status_code}")
 
         raw_image_data = io.BytesIO(response.content)
         img = Image.open(raw_image_data)
@@ -254,16 +253,13 @@ def download_page():
 def get_homepage():
     page = request.args.get("page", 1, type=int)
     try:
-        url = f"https://nhentai.net/?page={page}"
+        url = f"https://nhentai.net/api/v2/galleries?page={page}"
         response = session.get(url)
 
         if response.status_code != 200:
-            return jsonify(error="Failed to fetch discovery feed"), response.status_code
+            return upstream_error(response, "Failed to fetch discovery feed")
 
-        body = extract_svelte_json(response.text, "/api/v2/galleries?page=")
-        if not body:
-            return jsonify(error="SvelteKit data script not found"), 500
-
+        body = response.json()
         results = []
         for item in body.get("result", [])[:24]:
             thumb = item.get("thumbnail", "")
@@ -290,17 +286,14 @@ def search_manga():
         return jsonify(error="Missing search query"), 400
 
     encoded_query = urllib.parse.quote_plus(query)
-    url = f"https://nhentai.net/search/?q={encoded_query}&page={page}"
+    url = f"https://nhentai.net/api/v2/galleries/search?query={encoded_query}&page={page}"
 
     try:
         response = session.get(url)
         if response.status_code != 200:
-            return jsonify(error=f"Upstream Error: {response.status_code}"), response.status_code
+            return upstream_error(response, f"Upstream Error: {response.status_code}")
 
-        body = extract_svelte_json(response.text)
-        if not body:
-            return jsonify(error="SvelteKit search payload not found"), 500
-
+        body = response.json()
         results = []
         for item in body.get("result", []):
             thumb = item.get("thumbnail", "")
