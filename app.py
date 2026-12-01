@@ -17,7 +17,14 @@ app = Flask(__name__)
 app.json.sort_keys = False
 CORS(app)
 
-session = tls_requests.Session(impersonate="chrome")
+session = tls_requests.Session(
+    impersonate="chrome",
+    headers={
+        "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Referer": "https://nhentai.net/",
+    },
+)
 
 
 def extract_svelte_json(html_text, url_prefix=None):
