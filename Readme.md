@@ -1,4 +1,4 @@
-# 🎌 Hmanga (Can't say any further)
+# 🎌 Manga Website (Can't say any further)
 
 > *"I swear it's for the API architecture, not the content!"* - Every developer ever
 
@@ -6,6 +6,7 @@
 [![Flask](https://img.shields.io/badge/Flask-000000?style=for-the-badge&logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
 [![Powered by Caffeine](https://img.shields.io/badge/Powered%20by-Caffeine%20%26%20Regret-brown?style=for-the-badge)](https://www.coffee.com)
 [![Stack Overflow](https://img.shields.io/badge/Built%20with-Stack%20Overflow-orange?style=for-the-badge&logo=stackoverflow)](https://stackoverflow.com)
+[![Rewritten Twice](https://img.shields.io/badge/Rewritten-Twice%20(So%20Far)-red?style=for-the-badge)](https://github.com)
 
 ## 📖 Table of Contents (Because I'm Organized... Sometimes)
 
@@ -17,6 +18,7 @@
 - [API Endpoints (RESTful and Respectful)](#api-endpoints-restful-and-respectful)
 - [Project Structure (Organized Chaos)](#project-structure-organized-chaos)
 - [The Journey (A Developer's Diary)](#the-journey-a-developers-diary)
+- [Future Enhancements (AKA My Procrastination List)](#future-enhancements-aka-my-procrastination-list)
 - [FAQ (Frequently Awkward Questions)](#faq-frequently-awkward-questions)
 - [Legal Disclaimer](#legal-disclaimer)
 - [Contributing](#contributing)
@@ -28,18 +30,18 @@
 
 This is a **full-stack web application** - not just an API, but an actual working website with a gorgeous UI that you can click around in. It scrapes, parses, and serves manga content with infinite scroll, lightbox reader, and all the bells and whistles. Think of it as Netflix, but for... *research materials*.
 
-**Wait, is this just an API?** NO! This is a complete, functional website. You open it in your browser, you see a beautiful homepage, you click stuff, things happen. It's the real deal. 
+**Wait, is this just an API?** NO! This is a complete, functional website. You open it in your browser, you see a beautiful homepage, you click stuff, things happen. It's the real deal.
 
-**Why did I build this?** 
+**Why did I build this?**
 - ✅ To learn web scraping (totally the main reason)
 - ✅ To practice Flask API development
 - ✅ To master Cloudflare bypass techniques
 - ✅ To avoid paying for premium subscriptions
 - ❌ Definitely NOT because I was bored at 3 AM
 
-**What my mom thinks I do:** Build websites  
-**What my friends think I do:** Hack the mainframe  
-**What I actually do:** Spend 6 hours debugging why a semicolon broke everything  
+**What my mom thinks I do:** Build websites
+**What my friends think I do:** Hack the mainframe
+**What I actually do:** Spend 6 hours debugging why a semicolon broke everything
 **What this project does:** Bypasses Cloudflare like a boss 😎
 
 ---
@@ -60,16 +62,16 @@ This is a **full-stack web application** - not just an API, but an actual workin
 
 ### Technical Flexes (The Stuff I'm Proud Of)
 
-- ⚡ **Cloudflare Bypass** - Using `curl_cffi` with persistent sessions because regular requests is for quitters
-- 🎯 **SvelteKit JSON Extraction** - Parsing nested JSON from `data-sveltekit-fetched` script tags (because they deprecated the old API)
-- 🔄 **Session Persistence** - Reusing TLS connections for 3x speed boost (I read the docs!)
-- 🖼️ **Image Optimization** - Converts RGBA/PNG to RGB/JPEG (because img2pdf is picky)
-- 🧵 **Threaded Cleanup** - Auto-deletes PDFs after download (covering my tracks)
-- 🎭 **Browser Impersonation** - Pretends to be Chrome (method acting for APIs)
-- 📱 **Progressive Loading** - Thumbnails first, full images later (I care about your bandwidth)
+- ⚡ **Cloudflare Bypass** - Using `curl_cffi` with a persistent, header-enriched session because regular requests is for quitters
+- 🎯 **`extract_svelte_json()` Helper** - A dedicated function that hunts down `data-sveltekit-fetched` script tags so I don't repeat myself (I learned what DRY means!)
+- 🔄 **Session Persistence** - One `tls_requests.Session()` with custom `Accept`, `Accept-Language` and `Referer` headers shared across ALL requests. 3x speed. You're welcome.
+- 🧵 **Parallel Image Downloads** - `ThreadPoolExecutor(max_workers=8)` downloads all pages simultaneously. Gone are the days of sequential downloading like it's 2003.
+- 🖼️ **In-Memory PDF Generation** - Zero temp files. Zero disk writes. Zero cleanup threads. Pure `io.BytesIO` sorcery. The old version wrote to disk and prayed. This one doesn't.
+- 🎭 **WebP → JPEG Conversion** - Detects `.webp` images and converts them to JPEG at quality 85 before PDF compilation (because img2pdf has opinions)
+- 🔧 **URL Reconstruction** - Handles malformed URLs with multiple `galleries/` path segments (edge cases are my nemesis)
+- 🏷️ **Tag ID Language Detection** - `language_from_tag_ids()` maps tag IDs (12227=english, 29963=chinese) directly from the API payload. No more CSS class guessing.
+- 📡 **Recommendations from API** - Related titles now come straight from `gallery_data["related"]` instead of BeautifulSoup scraping. Faster, cleaner, less likely to break.
 - 🔗 **Deep Linking** - Shareable URLs with query params (SEO-friendly... kinda)
-- 🛡️ **CSS Class Detection** - Language detection via `lang-gb`, `lang-cn`, `lang-jp` classes (because hardcoded IDs broke)
-- 🔧 **URL Reconstruction** - Handles malformed URLs with multiple path segments (edge cases are my nemesis)
 
 ---
 
@@ -77,11 +79,21 @@ This is a **full-stack web application** - not just an API, but an actual workin
 
 ### Backend (Where the Magic Happens)
 ```python
-Flask          # Because Django is overkill for this
-BeautifulSoup4 # HTML parsing wizard
-curl_cffi      # The Cloudflare slayer
-Pillow         # Image manipulation sorcery
-img2pdf        # PDF black magic
+Flask               # Because Django is overkill for this
+curl_cffi           # The Cloudflare slayer
+Pillow              # Image manipulation sorcery (now handles WebP too)
+img2pdf             # PDF black magic
+ThreadPoolExecutor  # Parallel downloads, because waiting is for the weak
+io.BytesIO          # In-memory everything, no temp files, no regrets
+```
+
+### What Got Fired in the Rewrite
+```python
+BeautifulSoup4  # RIP. You served well. The API gives us everything now.
+os / shutil     # No more temp folders. We live in RAM now.
+threading       # Gone. ThreadPoolExecutor does it better.
+time.sleep()    # Deleted. No more sleeping in production. (Finally.)
+itertools       # Was imported. Never used. Quietly removed. We don't talk about it.
 ```
 
 ### Frontend (Where I Pretend to Be a Designer)
@@ -112,11 +124,11 @@ Python 3.x     # The only language that matters
 ### Step 1: Clone This Bad Boy
 
 ```bash
-git clone https://github.com/indiser/Manga-Website.git
-cd Manga-Website
+git clone https://github.com/indiser/hmanga.git
+cd hmanga
 ```
 
-*"Why is it taking so long?"* - You, probably  
+*"Why is it taking so long?"* - You, probably
 *"Because your internet is from 2005"* - Git, definitely
 
 ### Step 2: Create a Virtual Environment (Isolation is Key)
@@ -176,9 +188,9 @@ Navigate to `http://localhost:5000` and witness the glory.
 **Important:** This opens an actual WEBSITE, not just API endpoints. You'll see:
 - A beautiful dark-themed homepage with infinite scroll
 - A search bar that actually works
-- Clickable manga cards with cover images
+- Clickable manga cards with cover images and language flags
 - A full lightbox reader with keyboard navigation
-- Download buttons that generate PDFs
+- Download buttons that generate PDFs entirely in memory (no temp files, we're civilized now)
 
 It's not just JSON responses - it's a real, functional web app that your grandma could use (but probably shouldn't).
 
@@ -190,7 +202,7 @@ It's not just JSON responses - it's a real, functional web app that your grandma
 
 **Homepage:**
 - Open `http://localhost:5000` in your browser
-- Scroll through the latest uploads (infinite scroll baby!)
+- Scroll through the latest 24 uploads (infinite scroll baby!)
 - Click any manga card to view details
 - Click "Load More" to... load more (shocking, I know)
 
@@ -213,10 +225,10 @@ tag:"wholesome" -tag:"ntr" # Wholesome content only (the good ending)
 
 **In the Lightbox Reader:**
 - `→` Next page
-- `←` Previous page  
+- `←` Previous page
 - `Esc` Close reader (for when your mom walks in)
 - Click "Download Page" for single page PNG
-- Click "Download PDF" for the whole thing (go make coffee)
+- Click "Download PDF" for the whole thing (it's fast now, 8 parallel workers 💪)
 
 **General:**
 - `Alt+F4` Close everything (nuclear option)
@@ -229,32 +241,39 @@ tag:"wholesome" -tag:"ntr" # Wholesome content only (the good ending)
 **Note:** While this is a full website, it also has a RESTful API backend. You can use these endpoints directly if you want to build your own frontend (but why would you? Mine is beautiful).
 
 ### `GET /api?manga_id={id}`
-Fetches complete manga metadata.
+Fetches complete manga metadata. Now powered by `extract_svelte_json()` - a reusable helper that survived the Great Deprecation and will probably outlive us all.
 
 **Response:**
 ```json
 {
   "id": 177013,
   "title": "Emergence",
-  "tags": ["depression", "life_choices", "regret"],
-  "num_pages": 225,
-  "page_urls": ["https://i.some hentai website.net/..."],
+  "date": "2016-09-13",
+  "parodies": [], "characters": [], "groups": [],
+  "categories": ["doujinshi"],
+  "language": ["japanese"],
   "favorites": 50000,
+  "tags": ["depression", "life_choices", "regret"],
+  "artists": ["shindo_l"],
+  "num_pages": 225,
+  "media_id": "...",
+  "page_urls": ["https://i.nhentai.net/..."],
   "recommendations": [
     {
       "id": 123456,
       "title": "Something Wholesome",
-      "thumbnail_image": "https://..."
+      "thumbnail_image": "https://t4.nhentai.net/...",
+      "language": "english"
     }
   ],
-  "cover_image": "https://..."
+  "cover_image": "https://t4.nhentai.net/..."
 }
 ```
 
-**Fun Fact:** This endpoint survived the Great SvelteKit Migration of 2024. RIP to the old `window._gallery` parsing.
+**Fun Fact:** Recommendations now come from `gallery_data["related"]` in the API payload instead of BeautifulSoup scraping. They also include language now. Glow up. ✨
 
 ### `GET /api/search?q={query}&page={page}`
-Searches the entire database.
+Searches the entire database. Now uses `urllib.parse.quote_plus` for proper URL encoding because spaces in queries used to cause... problems.
 
 **Example:**
 ```bash
@@ -262,34 +281,32 @@ curl "http://localhost:5000/api/search?q=vanilla&page=1"
 ```
 
 ### `GET /api/homepage?page={page}`
-Loads the discovery feed.
-
-**Returns:** 18 latest uploads (because 18 is the magic number)
+Loads the discovery feed. Now returns **24 items** per page (up from 18, you're welcome).
 
 ### `GET /api/download?manga_id={id}`
-Generates and downloads a PDF.
+Generates and downloads a PDF. Now uses `ThreadPoolExecutor(max_workers=8)` for parallel downloads and pure `io.BytesIO` - no temp folders, no disk writes, no cleanup threads. It's fast now. Like, actually fast.
 
-**Warning:** This endpoint is SLOW. Like, "go make coffee" slow. Like, "question your life choices" slow.
+**Warning:** Still slow for 200+ page galleries. But like, less slow. Progress!
 
 ### `GET /api/download_page?url={url}&filename={name}`
-Downloads a single page as PNG.
-
-**Pro Tip:** Use this for your "homework" folder.
+Downloads a single page as PNG. Sanitizes filenames so you can't accidentally name your file `../../../etc/passwd.png`. You're welcome, security researchers.
 
 ---
 
 ## 📁 Project Structure (Organized Chaos)
 
 ```
-some hentai website-website/
+nhentai-website/
 │
-├── app.py                 # The brain (500+ lines of spaghetti)
+├── app.py                 # The brain (clean rewrite, ~200 lines, no spaghetti*)
 ├── requirements.txt       # Dependency hell manifest
-├── README.md             # You are here (congrats on reading this far)
+├── README.md              # You are here (congrats on reading this far)
 │
 └── templates/
-    └── index.html        # The face (1000+ lines of HTML/JS/CSS)
+    └── index.html         # The face (1000+ lines of HTML/JS/CSS)
 ```
+
+*\*Okay maybe a little spaghetti. It's al dente.*
 
 **What I planned:**
 ```
@@ -302,11 +319,11 @@ some hentai website-website/
 
 **What I actually did:**
 ```
-├── app.py  # Everything lives here
+├── app.py      # Everything lives here, but cleaner this time. I promise.
 └── index.html  # And here
 ```
 
-*"I'll refactor it later"* - Lies I tell myself
+*"I'll refactor it later"* - Lies I tell myself (but the rewrite was basically a refactor, so... growth?)
 
 ---
 
@@ -363,22 +380,31 @@ some hentai website-website/
 - Now extracts JSON from Svelte wrappers
 - Felt like an archaeologist
 
-### Day 8: "The Session Optimization"
-- Creating new session for every request
-- Server: "Why am I so slow?"
-- Me: "Oh right, connection pooling exists"
-- Implemented persistent `tls_requests.Session()`
-- 3x speed improvement
-- Felt like a performance engineer
+### Day 8: "The Grand Rewrite (This Time It's Personal)"
+- Stared at the old code for 10 minutes
+- Decided it was unsalvageable
+- Deleted BeautifulSoup entirely (it was holding me back)
+- Extracted `extract_svelte_json()` as a reusable helper (DRY principle, look it up past me)
+- Replaced sequential downloads with `ThreadPoolExecutor(max_workers=8)`
+- Eliminated ALL temp files - PDF now lives in `io.BytesIO` and dies in `io.BytesIO`
+- Killed the `time.sleep(2)` cleanup thread (it was embarrassing)
+- Added proper session headers: `Accept`, `Accept-Language`, `Referer`
+- Added WebP → JPEG conversion at quality 85 (because the site serves WebP now)
+- Recommendations now pulled from `gallery_data["related"]` with language included
+- Language detection moved back to tag IDs via `language_from_tag_ids()` (the API gives us this now)
+- Homepage bumped to 24 items (18 was leaving 6 items on the table)
+- Search now uses `urllib.parse.quote_plus` (special characters were breaking everything)
+- Removed: `os`, `shutil`, `threading`, `time`, `BeautifulSoup`, `itertools` (the dead weight)
+- Code went from "spaghetti" to "al dente"
+- Felt like a senior developer for approximately 4 hours
 
 ### Day 9: "The URL Reconstruction Bug"
 - Download page endpoint breaking randomly
 - URLs with multiple "galleries/" strings
 - Spent 2 hours debugging
-- Solution: Split and reconstruct properly
+- Solution: Split on "galleries/" and reconstruct with only the last segment
 - Added `if len(parts) > 2` check
-- Bug fixed
-- Questioned why URLs are like this
+- Bug fixed. Questioned why URLs are like this. Got no answers.
 
 ### Day 10: "Deployment Hell (Again)"
 - "It works on my machine"
@@ -386,9 +412,10 @@ some hentai website-website/
 - Everything broke
 - Added Gunicorn
 - Still broke
-- Fixed absolute paths
+- Fixed it
 - Deployed successfully
 - Just kidding. Programmers never give up. [Live Demo](https://hentai-manga.onrender.com)
+
 
 ---
 
@@ -415,8 +442,8 @@ some hentai website-website/
 - **⚡ Redis Caching**
   - *Current Status:* Hitting the API like it owes me money
   - *Plan:* Cache everything, be smart about it
-  - *Reality:* "The API is fast enough... right?"
-  - *ETA:* After the 429 Too Many Requests incident
+  - *Reality:* "The persistent session is fast enough... right?"
+  - *ETA:* After the first 429 Too Many Requests incident
 
 - **🧪 Unit Tests**
   - *Current Status:* "It works on my machine" IS the test
@@ -478,33 +505,33 @@ some hentai website-website/
   - ETA: When I'm fluent in 47 languages
 
 ---
+
 ### 🐛 Known Issues (That I'm Choosing to Ignore)
 
 - **The PDF download is slower than my grandma's internet**
   - *Solution:* Make better life choices
   - *Actual Solution:* Implement async processing with Celery
-  - *My Solution:* Add a loading spinner and hope people are patient
-  - *Update:* Added persistent session, now it's only slower than my grandpa's internet
+  - *My Solution:* `ThreadPoolExecutor(max_workers=8)` - now it's only slower than my grandpa's internet
+  - *Update:* Genuinely faster now. 8 parallel workers. I'm not a monster.
 
 - **No error handling for when the source site is down**
   - *Current Behavior:* App explodes spectacularly
   - *Planned Fix:* Graceful error messages
-  - *Actual Fix:* "Have you tried turning it off and on again?"
-  - *Update:* Added 404, 429, and generic error handling (I'm growing as a person)
+  - *Actual Fix:* Added 404, 429, and generic error handling (I'm growing as a person)
 
 - **Memory leaks somewhere (probably)**
   - *Evidence:* My laptop sounds like a jet engine
   - *Investigation Status:* Pending
   - *Workaround:* Restart the server daily
   - *Real Solution:* Buy more RAM
+  - *Update:* Removed all temp file I/O, so at least the disk isn't leaking
 
 - **The code needs refactoring**
-  - *Current State:* Spaghetti code with meatballs
+  - *Current State:* Al dente (it was spaghetti, we had a rewrite)
   - *Plan:* Clean architecture, SOLID principles
   - *Reality:* "If it ain't broke, don't fix it"
-  - *Counter-argument:* "But it IS broke"
-  - *Response:* "But it WORKS"
-  - *Update:* Already rewrote it once due to deprecation, not doing it again
+  - *Counter-argument:* "But it WAS broke"
+  - *Response:* "And I fixed it. Twice. Leave me alone."
 
 ---
 
@@ -525,17 +552,17 @@ some hentai website-website/
 
 ### 🎯 Realistic Roadmap
 
-**Q1 2024:** Fix that one annoying bug  
-**Q2 2024:** Add the feature I promised  
-**Q3 2024:** Site deprecates API, everything breaks  
-**Q4 2024:** Rewrite entire parsing logic (you are here)  
-**Q1 2025:** Come back because someone opened an issue  
-**Q2 2025:** "I should really update the dependencies"  
-**Q3 2025:** Update dependencies, everything breaks again  
-**Q4 2025:** Revert to old dependencies  
-**Q1 2026:** Site changes structure again, cry in regex  
-**Q2 2026:** Rewrite parsing logic for the third time  
-**Q3 2026:** Consider career change to farming  
+**Q1 2024:** Fix that one annoying bug
+**Q2 2024:** Add the feature I promised
+**Q3 2024:** Site deprecates API, everything breaks
+**Q4 2024:** Rewrite entire parsing logic (first rewrite)
+**Q1 2025:** Grand Rewrite - kill BeautifulSoup, add ThreadPoolExecutor, go full in-memory (you are here)
+**Q2 2025:** "I should really update the dependencies"
+**Q3 2025:** Update dependencies, everything breaks again
+**Q4 2025:** Revert to old dependencies
+**Q1 2026:** Site changes structure again, cry in regex
+**Q2 2026:** Rewrite parsing logic for the third time
+**Q3 2026:** Consider career change to farming
 
 ---
 
@@ -568,31 +595,37 @@ Want to implement any of these features? Please do! I'll be here, cheering you o
 - Web scraping expertise ✅
 - API development ✅
 - Frontend skills ✅
+- Parallel programming ✅
+- In-memory I/O optimization ✅
 - Problem-solving ✅
+- Surviving deprecations ✅
 - Questionable decision-making ✅
 
-So... maybe?
+So... probably?
 
 ### Q: Why is the download so slow?
-**A:** Because I'm downloading 200+ images, converting them, and compiling a PDF. What did you expect, magic?
+**A:** It's NOT slow anymore. 8 parallel workers. In-memory PDF. No disk I/O. You're welcome. (It's still slow for 200+ page galleries. But like, respectably slow.)
 
 ### Q: Can you add [feature]?
 **A:** Sure! Submit a PR. I'll review it in 3-5 business years.
 
-### Q: Why is the code so messy?
-**A:** It's not messy, it's "organically structured." Also, it's 3 AM code. Don't judge me.
-
-### Q: What's with all the comments in the code?
-**A:** Future me needs to understand what past me was thinking. Spoiler: He won't.
+### Q: Why is the code so clean now?
+**A:** I had a rewrite. It was therapeutic. Like Marie Kondo but for Python files. BeautifulSoup did not spark joy.
 
 ### Q: Why did you rewrite everything?
-**A:** The site migrated to SvelteKit and deprecated their old structure. My code went from "working perfectly" to "completely broken" overnight. Welcome to web scraping.
+**A:** The site migrated to SvelteKit, deprecated their old structure, AND started serving WebP images. My code went from "working perfectly" to "completely broken" overnight. Welcome to web scraping.
 
-### Q: What's with the duplicate imports?
-**A:** I import `json` twice and `request` twice. It's not a bug, it's... okay it's a bug. But it works, so I'm not touching it.
+### Q: What happened to BeautifulSoup?
+**A:** Retired with honors. The SvelteKit API gives us everything we need as clean JSON now. BeautifulSoup was doing the work of a surgeon with a butter knife. We upgraded to a scalpel.
 
-### Q: Why use CSS classes for language detection?
-**A:** Because hardcoded tag IDs broke when the site updated. Now I check for `lang-gb`, `lang-cn`, `lang-jp` classes. It's more reliable. I learned from my mistakes (shocking, I know).
+### Q: What happened to the temp files?
+**A:** Gone. Deleted. Banished. The PDF now lives entirely in `io.BytesIO`. No temp folders, no cleanup threads, no `time.sleep(2)` prayers. We live in RAM now like civilized people.
+
+### Q: Why use tag IDs for language detection now?
+**A:** The API payload includes `tag_ids` directly. `language_from_tag_ids()` maps them instantly. No CSS class parsing, no title string matching, no fallback chain of shame. Clean data in, clean answer out.
+
+### Q: What's with all the comments in the code?
+**A:** Future me needs to understand what past me was thinking. Spoiler: He still won't.
 
 ---
 
@@ -641,7 +674,7 @@ More formally: MIT License (because I'm not a monster)
 ```
 MIT License
 
-Copyright (c) 2024 indiser
+Copyright (c) 2026 indiser
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -663,11 +696,11 @@ If you've read this far, you either:
 3. Have way too much free time ⏰
 4. Are me, from the future, wondering what I was thinking 🤔
 
-**To recruiters:** Yes, I can code. Yes, I have a sense of humor. Yes, I'm available for hire. No, I won't build this for your company.
+**To recruiters:** Yes, I can code. Yes, I rewrote it when it broke. Yes, I removed the bad parts. Yes, I'm available for hire. No, I won't build this for your company.
 
 **To developers:** Feel free to steal this code. I stole half of it from Stack Overflow anyway. Just know that web scraping code has a shelf life shorter than milk.
 
-**To future me:** When this breaks again (and it will), check if they changed the HTML structure. Again. For the third time.
+**To future me:** When this breaks again (and it will), check if they changed the SvelteKit data URL prefix. It's probably `/api/v3/` now. Good luck.
 
 **To my mom:** This is a book cataloging system. Don't Google it.
 
@@ -677,11 +710,13 @@ If you've read this far, you either:
 
 - **Stack Overflow** - For raising me
 - **ChatGPT** - For being my rubber duck
-- **Coffee** - For existing (especially during the rewrite)
-- **My Keyboard** - For surviving my rage (and the rewrite)
+- **Coffee** - For existing (especially during the rewrite. Both rewrites.)
+- **My Keyboard** - For surviving my rage (and two rewrites)
 - **Cloudflare** - For making me a better developer (by force)
 - **SvelteKit** - For teaching me that nothing lasts forever
-- **The some hentai website Devs** - For keeping me employed with constant breaking changes
+- **BeautifulSoup** - For your service. You are retired, not forgotten.
+- **`io.BytesIO`** - The unsung hero of this entire rewrite
+- **The nHentai Devs** - For keeping me employed with constant breaking changes
 - **Regex** - For being both my best friend and worst enemy
 - **You** - For reading this entire README (seriously, thank you)
 
@@ -689,10 +724,9 @@ If you've read this far, you either:
 
 ## 📞 Contact
 
-**Email:** [your.email@example.com]  
-**LinkedIn:** [Your LinkedIn]  
-**GitHub:** [Your GitHub]  
-**Therapy Hotline:** 1-800-WHY-DID-I-BUILD-THIS
+**Email:** [indiser01@gmail.com]
+**GitHub:** [https://github.com/indiser]
+**Therapy Hotline:** 1-800-WHY-DID-I-REWRITE-THIS-TWICE
 
 ---
 
@@ -702,9 +736,9 @@ If you've read this far, you either:
 
 ### 🍕 If this got you hired, buy me a pizza!
 
-**Made with ❤️, ☕, and questionable life choices**
+**Made with ❤️, ☕, and two complete rewrites**
 
-*"It's not a bug, it's a feature"* - Me, probably
+*"It's not a bug, it's a deprecated feature"* - Me, definitely
 
 </div>
 
@@ -712,22 +746,20 @@ If you've read this far, you either:
 
 ## 🎪 Bonus: Easter Eggs
 
-- There's a commented-out `requests` import at the top (RIP, you tried your best)
-- The PDF cleanup thread waits exactly 2 seconds (I tested 1 second, it was too fast)
-- The search input placeholder says "Enter ID, Name, or Tags" but accepts your hopes and dreams
-- I import `json` twice at the top (one wasn't enough apparently)
-- I import `request` twice in the same line (Flask was feeling lonely)
-- There's an unused `itertools` import (I had plans, okay?)
-- The error messages are more helpful than most documentation
-- I used `time.sleep()` in production code (don't tell anyone)
-- There's a variable called `entry` that points to `entry.json` but it's never used (mystery feature?)
-- CSS class detection replaced hardcoded tag IDs after the Great Deprecation
-- The code has defensive checks for URLs with multiple "galleries/" strings (don't ask why this happens)
+- The old code imported `json` twice, `request` twice, and `itertools` never. All gone in the rewrite. We don't talk about it.
+- `extract_svelte_json()` is a proper helper function now. Past me would be proud. Past me also wrote `time.sleep(2)` in production, so the bar was low.
+- The session has a `Referer: https://nhentai.net/` header. We are pretending to be a polite browser. We are not a polite browser.
+- `ThreadPoolExecutor(max_workers=8)` - I picked 8 because it felt right. Not benchmarked. Vibes-based engineering.
+- The PDF cleanup thread that waited 2 seconds and then deleted the file? Gone. The file never touches disk now. The thread died so `io.BytesIO` could live.
+- `language_from_tag_ids()` returns `"japanese"` as the default fallback. Because statistically, it's probably Japanese.
+- The search endpoint uses `urllib.parse.quote_plus` now. Before that, spaces in queries were... a journey.
+- There's still a `# import requests` comment at the top of the old version. A memorial. A warning.
+- The cover image now comes from `gallery_data["cover"]["path"]` via the API. Before, we were scraping a `data-src` attribute off a `div#cover img`. We have evolved.
 
 ---
 
-**P.S.** If you're a recruiter and you've read this entire README, I'm already impressed. Let's talk. I promise my actual work is more professional than this. Maybe. Probably. We'll see.
+**P.S.** If you're a recruiter and you've read this entire README, I'm already impressed. Let's talk. I promise my actual work is more professional than this. The rewrite proves it.
 
-**P.P.S.** If you're NOT a recruiter and you've read this entire README, you should be a code reviewer. You have the patience of a saint.
+**P.P.S.** If you're NOT a recruiter and you've read this entire README, you should be a code reviewer. You have the patience of a saint and the curiosity of a developer at 3 AM.
 
-**P.P.P.S.** There is no P.P.P.S. I just wanted to see if you're still reading. You are. Wow. Okay. Bye now. 👋
+**P.P.P.S.** There is no P.P.P.S. I just wanted to see if you're still reading. You are. You read through TWO rewrites worth of content. Wow. Okay. Bye now. 👋
