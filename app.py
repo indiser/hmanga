@@ -4,12 +4,9 @@ import re
 from curl_cffi import requests as tls_requests
 from datetime import datetime
 from flask_cors import CORS
-import os
-import shutil
 import img2pdf
 from PIL import Image
-import time
-import threading
+from concurrent.futures import ThreadPoolExecutor
 import io
 import urllib.parse
 
@@ -124,6 +121,28 @@ def getmanga():
     return jsonify(data_payload)
 
 
+
+def fetch_and_prepare_page(page):
+    path = page.get("path")
+    if not path:
+        return None
+    img_url = f"https://i.nhentai.net/{path}"
+    try:
+        res = session.get(img_url, timeout=15)
+        if res.status_code != 200:
+            return None
+        raw = res.content
+        if path.lower().endswith(".webp"):
+            with Image.open(io.BytesIO(raw)) as img:
+                if img.mode in ("RGBA", "P", "LA"):
+                    img = img.convert("RGB")
+                buf = io.BytesIO()
+                img.save(buf, format="JPEG", quality=85)
+                return buf.getvalue()
+        return raw
+    except Exception:
+        return None
+
 @app.route("/api/download")
 def download_manga():
     manga_id = request.args.get("manga_id")
@@ -132,7 +151,6 @@ def download_manga():
 
     nhentai_url = f"https://nhentai.net/g/{manga_id}/"
     response = session.get(nhentai_url)
-
     if response.status_code != 200:
         return jsonify(error="Failed to fetch manga data"), response.status_code
 
@@ -144,62 +162,25 @@ def download_manga():
     raw_title = title_obj.get("english") or title_obj.get("pretty") or title_obj.get("japanese") or str(manga_id)
     safe_title = re.sub(r'[<>:"/\\|?*]', "", raw_title)[:50] or str(manga_id)
 
-    base_dir = os.path.abspath(os.path.dirname(__file__))
-    temp_folder = os.path.join(base_dir, f"TEMP_{manga_id}")
-    os.makedirs(temp_folder, exist_ok=True)
-    pdf_filename = os.path.join(base_dir, f"{manga_id}_{safe_title}.pdf")
+    pages = gallery_data.get("pages", [])
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        ordered_images = [img for img in executor.map(fetch_and_prepare_page, pages) if img]
 
-    image_paths = []
-
-    for i, page in enumerate(gallery_data.get("pages", []), start=1):
-        path = page.get("path")
-        if not path:
-            continue
-        img_url = f"https://i.nhentai.net/{path}"
-        filepath = os.path.join(temp_folder, f"{i}.webp")
-        try:
-            img_response = session.get(img_url)
-            if img_response.status_code == 200:
-                with open(filepath, "wb") as f:
-                    f.write(img_response.content)
-            else:
-                print(f"Error: Status {img_response.status_code} for {img_url}")
-                continue
-
-            jpg_path = os.path.join(temp_folder, f"{i}.jpg")
-            with Image.open(filepath) as img:
-                if img.mode in ("RGBA", "P", "LA"):
-                    img = img.convert("RGB")
-                img.save(jpg_path, "JPEG")
-
-            image_paths.append(jpg_path)
-        except Exception as e:
-            print(f"Error processing page {i}: {e}")
-            continue
-
-    if not image_paths:
-        shutil.rmtree(temp_folder, ignore_errors=True)
+    if not ordered_images:
         return jsonify(error="Failed to download any images"), 500
 
     try:
-        with open(pdf_filename, "wb") as f:
-            f.write(img2pdf.convert(image_paths))
+        pdf_buffer = io.BytesIO(img2pdf.convert(ordered_images))
+        pdf_buffer.seek(0)
     except Exception as e:
-        shutil.rmtree(temp_folder, ignore_errors=True)
         return jsonify(error=f"PDF generation failed: {str(e)}"), 500
 
-    shutil.rmtree(temp_folder, ignore_errors=True)
-
-    def delete_file():
-        time.sleep(2)
-        try:
-            if os.path.exists(pdf_filename):
-                os.remove(pdf_filename)
-        except Exception as e:
-            print(f"Error: {e}")
-
-    threading.Thread(target=delete_file, daemon=True).start()
-    return send_file(pdf_filename, as_attachment=True, download_name=f"{safe_title}.pdf")
+    return send_file(
+        pdf_buffer,
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=f"{safe_title}.pdf",
+    )
 
 
 @app.route("/api/download_page")
