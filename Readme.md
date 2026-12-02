@@ -724,9 +724,9 @@ If you've read this far, you either:
 
 ## 📞 Contact
 
-**Email:** [indiser01@gmail.com]
-**GitHub:** [https://github.com/indiser]
-**Therapy Hotline:** 1-800-WHY-DID-I-REWRITE-THIS-TWICE
+- **Email:** [indiser01@gmail.com]
+- **GitHub:** [https://github.com/indiser]
+- **Therapy Hotline:** 1-800-WHY-DID-I-REWRITE-THIS-TWICE
 
 ---
 
